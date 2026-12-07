@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChannelGuard — WhatsApp Channel Moderation</title>
+<style>
+/* ============ RESET & TOKENS ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --green:#25D366;
+  --green-dark:#1fb457;
+  --teal:#075E54;
+  --teal-600:#128C7E;
+  --ink:#0b141a;
+  --bg:#f1f5f4;
+  --card:#ffffff;
+  --muted:#667781;
+  --border:#e5eae9;
+  --danger:#e5484d;
+  --warn:#f5a524;
+  --radius:16px;
+  --shadow-sm:0 1px 2px rgba(11,20,26,.05);
+  --shadow-md:0 1px 2px rgba(11,20,26,.04),0 14px 30px -18px rgba(11,20,26,.35);
+}
+html,body{height:100%}
+body{
+  font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+button{font-family:inherit}
+svg{display:block}
+
+/* ============ APP SHELL ============ */
+.app{display:flex;min-height:100vh}
+
+/* ============ SIDEBAR ============ */
+.sidebar{
+  width:256px;flex:0 0 256px;height:100vh;position:sticky;top:0;
+  display:flex;flex-direction:column;padding:20px 14px 14px;
+  background:radial-gradient(130% 55% at 0% 0%,#10352c 0%,#0b141a 58%);
+  color:#e9edef;z-index:60;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 8px 22px}
+.brand-logo{
+  width:38px;height:38px;border-radius:11px;flex:0 0 38px;
+  background:linear-gradient(140deg,#25D366,#128C7E);
+  display:grid;place-items:center;color:#04231a;
+  box-shadow:0 8px 18px -8px rgba(37,211,102,.9);
+}
+.brand-logo svg{width:21px;height:21px}
+.brand-name{font-size:15px;font-weight:700;letter-spacing:-.01em;color:#fff}
+.brand-sub{font-size:10.5px;color:#8696a0;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+
+.nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow-y:auto}
+.nav::-webkit-scrollbar{width:0}
+.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.11em;color:#5c6c75;font-weight:700;padding:16px 12px 8px}
+.nav-item{
+  display:flex;align-items:center;gap:11px;width:100%;
+  padding:10px 12px;border:0;border-radius:10px;background:none;
+  color:#aebac1;font-size:13.5px;font-weight:500;cursor:pointer;
+  transition:.18s;text-align:left;
+}
+.nav-item svg{width:18px;height:18px;flex:0 0 18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#e9edef}
+.nav-item.active{
+  background:rgba(37,211,102,.14);color:var(--green);
+  box-shadow:inset 0 0 0 1px rgba(37,211,102,.2);
+}
+.nav-item .badge{
+  margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;
+  background:rgba(255,255,255,.1);color:#e9edef;
+}
+.nav-item.active .badge{background:rgba(37,211,102,.22);color:var(--green)}
+.nav-item .badge.red{background:rgba(229,72,77,.2);color:#ff8f92}
+
+.user-card{
+  display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;
+  background:rgba(255,255,255,.05);margin-top:14px;cursor:pointer;transition:.18s;
+}
+.user-card:hover{background:rgba(255,255,255,.09)}
+.avatar-sm{
+  width:34px;height:34px;flex:0 0 34px;border-radius:50%;
+  background:linear-gradient(140deg,#25D366,#128C7E);
+  display:grid;place-items:center;font-size:12px;font-weight:700;color:#04231a;
+}
+.u-name{font-size:13px;font-weight:600;color:#e9edef}
+.u-role{font-size:11px;color:#8696a0}
+
+/* ============ MAIN ============ */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+/* ============ TOPBAR ============ */
+.topbar{
+  position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;
+  padding:13px 28px;background:rgba(255,255,255,.86);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--border);
+}
+.search{position:relative;flex:1;max-width:440px}
+.search svg{
+  position:absolute;left:12px;top:50%;transform:translateY(-50%);
+  width:16px;height:16px;stroke:#8696a0;fill:none;stroke-width:2;stroke-linecap:round;
+}
+.search input{
+  width:100%;padding:10px 14px 10px 36px;font-size:13.5px;font-family:inherit;
+  border:1px solid var(--border);border-radius:10px;background:#f7faf9;color:var(--ink);
+  transition:.18s;
+}
+.search input::placeholder{color:#9aa9b1}
+.search input:focus{outline:none;background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(37,211,102,.14)}
+
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.env-pill{
+  display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;
+  color:#0f8a4e;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.28);
+  padding:6px 11px;border-radius:999px;
+}
+.env-pill .dot{
+  width:6px;height:6px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 0 3px rgba(37,211,102,.25);animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.icon-btn{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--border);
+  background:#fff;display:grid;place-items:center;cursor:pointer;color:#54656f;
+  transition:.18s;position:relative;
+}
+.icon-btn:hover{background:#f3f7f6;color:var(--ink)}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.notif-dot{
+  position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;
+  background:var(--danger);box-shadow:0 0 0 2px #fff;
+}
+.mobile-only{display:none}
+
+/* ============ CONTENT ============ */
+.content{padding:26px 28px 56px;max-width:1440px;width:100%}
+.view{display:none}
+.view.active{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.page-head h1{font-size:24px;font-weight:700;letter-spacing:-.025em}
+.page-head p{color:var(--muted);font-size:13.5px;margin-top:3px}
+
+/* ============ STATS ============ */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(212px,1fr));gap:14px;margin-bottom:20px}
+.stat-card{
+  background:#fff;border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;box-shadow:var(--shadow-sm);transition:.22s;
+}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.stat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.stat-icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center}
+.stat-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.i-green{background:rgba(37,211,102,.14);color:#0f8a4e}
+.i-blue{background:rgba(59,130,246,.12);color:#2563eb}
+.i-red{background:rgba(229,72,77,.12);color:#dc2626}
+.i-amber{background:rgba(245,165,36,.14);color:#b45309}
+.stat-value{font-size:27px;font-weight:700;letter-spacing:-.035em;line-height:1}
+.stat-label{font-size:12.5px;color:var(--muted);margin-top:6px;font-weight:500}
+.stat-delta{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.d-up{background:rgba(37,211,102,.13);color:#0f8a4e}
+.d-down{background:rgba(229,72,77,.12);color:#dc2626}
+.d-neutral{background:#f1f5f4;color:#667781}
+
+/* ============ CARDS / DASHBOARD ============ */
+.dash-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
+.card-head h3{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.card-body{padding:18px}
+
+.chart{display:flex;align-items:flex-end;gap:12px;height:190px;padding-top:22px}
+.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}
+.bar-value{font-size:11px;font-weight:700;color:#8798a1}
+.bar{
+  width:100%;border-radius:8px 8px 3px 3px;
+  background:linear-gradient(180deg,#2fe075,#128C7E);
+  transition:height .7s cubic-bezier(.34,1.2,.64,1),filter .2s;
+  min-height:6px;
+}
+.bar:hover{filter:brightness(1.1)}
+.bar.peak{background:linear-gradient(180deg,#25D366,#075E54)}
+.bar-label{font-size:11px;color:#8798a1;font-weight:600}
+
+.activity{list-style:none;padding:6px 0}
+.activity li{display:flex;gap:11px;padding:10px 18px}
+.act-dot{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.act-dot svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.act-dot.red{background:#fee2e2;color:#dc2626}
+.act-dot.green{background:#dcfce7;color:#16a34a}
+.act-dot.amber{background:#fef3c7;color:#d97706}
+.act-text{font-size:12.8px;color:#475569;line-height:1.45}
+.act-text b{color:var(--ink);font-weight:600}
+.act-time{font-size:11px;color:#94a3b8;margin-top:2px}
+
+/* ============ TABLE ============ */
+.table-card{overflow:hidden}
+.table-toolbar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.table-toolbar .search{max-width:280px}
+.filters{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap}
+.chip{
+  font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;
+  border:1px solid var(--border);background:#fff;color:var(--muted);
+  cursor:pointer;transition:.16s;
+}
+.chip:hover{background:#f4f7f6;color:var(--ink)}
+.chip.active{background:rgba(37,211,102,.13);border-color:rgba(37,211,102,.4);color:#0f8a4e}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:860px}
+thead th{
+  text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;
+  color:#8798a1;font-weight:700;padding:11px 18px;background:#fafcfb;
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody td{padding:13px 18px;border-bottom:1px solid #f0f4f3;font-size:13.5px;vertical-align:middle}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:#fafcfb}
+tbody tr:last-child td{border-bottom:0}
+.ta-right{text-align:right}
+
+.ch-cell{display:flex;align-items:center;gap:11px}
+.ch-avatar{
+  width:38px;height:38px;flex:0 0 38px;border-radius:11px;
+  display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff;
+  letter-spacing:.02em;
+}
+.ch-name{font-weight:600;font-size:13.5px;color:var(--ink);white-space:nowrap}
+.ch-handle{font-size:11.5px;color:#8fa0a8;margin-top:1px;white-space:nowrap}
+
+.pill{
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;
+  padding:5px 10px;border-radius:999px;white-space:nowrap;
+}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:rgba(37,211,102,.13);color:#0f8a4e}
+.pill.bad{background:#fee2e2;color:#dc2626}
+.pill.warn{background:#fef3c7;color:#b45309}
+
+.reports{font-weight:700;font-size:13px;color:#334155}
+.reports.high{color:#dc2626}
+.actions-cell{display:flex;gap:8px;justify-content:flex-end}
+
+.empty{padding:56px 20px;text-align:center;color:var(--muted)}
+.empty svg{width:36px;height:36px;margin:0 auto 12px;stroke:#c3cfcd;fill:none;stroke-width:1.6}
+.empty h4{font-size:14px;color:var(--ink);margin-bottom:4px}
+.empty p{font-size:12.5px}
+
+/* ============ BUTTONS ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-size:13px;font-weight:600;padding:9px 15px;border-radius:10px;
+  border:1px solid transparent;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn-primary{background:var(--green);color:#04231a;box-shadow:0 8px 18px -10px rgba(37,211,102,.95)}
+.btn-primary:hover{background:var(--green-dark);transform:translateY(-1px)}
+.btn-ghost{background:#fff;border-color:var(--border);color:#3b4a52}
+.btn-ghost:hover{background:#f5f8f7;border-color:#d3dedb}
+.btn-danger{background:#fff;border-color:#fbd5d5;color:#dc2626}
+.btn-danger:hover{background:#dc2626;border-color:#dc2626;color:#fff}
+.btn-success{background:#fff;border-color:#bbf7d0;color:#16a34a}
+.btn-success:hover{background:#16a34a;border-color:#16a34a;color:#fff}
+.btn-sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
+
+/* ============ APPEALS ============ */
+.appeal-card{
+  background:#fff;border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;display:flex;gap:14px;align-items:flex-start;
+  box-shadow:var(--shadow-sm);margin-bottom:12px;transition:.2s;
+}
+.appeal-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.appeal-main{flex:1;min-width:0}
+.appeal-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.appeal-top h4{font-size:14px;font-weight:700}
+.appeal-reason{font-size:12.8px;color:#475569}
+.appeal-meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
+.appeal-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* ============ SETTINGS ============ */
+.settings-grid{display:grid;gap:14px;max-width:840px}
+.setting-row{display:flex;align-items:center;gap:16px;padding:15px 18px;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:0}
+.setting-row .st{flex:1}
+.setting-row h4{font-size:13.5px;font-weight:600}
+.setting-row p{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+.switch{position:relative;width:44px;height:24px;flex:0 0 44px}
+.switch input{opacity:0;width:0;height:0}
+.slider{
+  position:absolute;inset:0;background:#cbd5e1;border-radius:999px;
+  transition:.25s;cursor:pointer;
+}
+.slider::before{
+  content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;
+  background:#fff;border-radius:50%;transition:.25s;box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.switch input:checked + .slider{background:var(--green)}
+.switch input:checked + .slider::before{transform:translateX(20px)}
+
+/* ============ MODAL ============ */
+.overlay{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(11,20,26,.55);backdrop-filter:blur(4px);
+  opacity:0;pointer-events:none;transition:.25s;
+}
+.overlay.open{opacity:1;pointer-events:auto}
+.modal{
+  width:520px;max-width:100%;max-height:92vh;overflow:auto;background:#fff;border-radius:18px;
+  box-shadow:0 30px 70px -22px rgba(11,20,26,.55);
+  transform:translateY(16px) scale(.97);
+  transition:.3s cubic-bezier(.34,1.4,.64,1);
+}
+.overlay.open .modal{transform:none}
+.modal-head{display:flex;align-items:flex-start;gap:12px;padding:20px 20px 16px;border-bottom:1px solid var(--border)}
+.modal-icon{
+  width:40px;height:40px;flex:0 0 40px;border-radius:12px;
+  background:#fee2e2;color:#dc2626;display:grid;place-items:center;
+}
+.modal-icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.modal-head h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.modal-head p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.modal-close{
+  margin-left:auto;width:32px;height:32px;border-radius:9px;border:0;background:#f4f7f6;
+  color:#667781;cursor:pointer;display:grid;place-items:center;transition:.16s;flex:0 0 32px;
+}
+.modal-close:hover{background:#e8efed;color:var(--ink)}
+.modal-close svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.modal-body{padding:18px 20px}
+.warn-banner{
+  display:flex;gap:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;
+  border-radius:11px;padding:11px 13px;font-size:12.3px;line-height:1.45;margin-bottom:16px;
+}
+.warn-banner svg{width:16px;height:16px;flex:0 0 16px;margin-top:1px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.field{margin-bottom:15px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:#334155}
+.field label .req{color:#dc2626}
+.field select,.field textarea,.field input{
+  width:100%;font-family:inherit;font-size:13.5px;padding:10px 12px;color:var(--ink);
+  border:1px solid var(--border);border-radius:10px;background:#fff;transition:.16s;
+}
+.field textarea{resize:vertical;min-height:76px}
+.field select:focus,.field textarea:focus,.field input:focus{
+  outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(37,211,102,.15);
+}
+.field select:disabled{background:#f6f8f8;color:#8798a1;cursor:not-allowed}
+.field .hint{font-size:11.5px;color:#94a3b8;margin-top:5px}
+.field.error select{border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.16)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-foot{
+  display:flex;justify-content:flex-end;gap:10px;padding:15px 20px;
+  border-top:1px solid var(--border);background:#fafcfb;
+}
+
+/* ============ TOASTS ============ */
+#toasts{position:fixed;right:20px;bottom:20px;z-index:200;display:flex;flex-direction:column;gap:10px;max-width:340px}
+.toast{
+  display:flex;align-items:flex-start;gap:10px;background:#0b141a;color:#e9edef;
+  padding:12px 14px;border-radius:12px;font-size:12.8px;line-height:1.45;
+  box-shadow:0 18px 44px -14px rgba(11,20,26,.65);
+  border-left:3px solid var(--green);
+  transform:translateX(120%);transition:.38s cubic-bezier(.34,1.4,.64,1);
+}
+.toast.show{transform:none}
+.toast.danger{border-left-color:#ef4444}
+.toast.info{border-left-color:#3b82f6}
+.toast svg{width:17px;height:17px;flex:0 0 17px;margin-top:1px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ============ SCRIM ============ */
+.scrim{position:fixed;inset:0;background:rgba(11,20,26,.5);z-index:55;opacity:0;pointer-events:none;transition:.25s}
+.scrim.show{opacity:1;pointer-events:auto}
+
+/* ============ RESPONSIVE ============ */
+@media(max-width:1080px){
+  .dash-grid{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+  .mobile-only{display:grid}
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+  .sidebar.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.4)}
+  .content{padding:18px 16px 48px}
+  .topbar{padding:12px 16px}
+  .env-pill{display:none}
+  .page-head h1{font-size:21px}
+}
+@media(max-width:560px){
+  .row2{grid-template-columns:1fr}
+  .filters{margin-left:0;width:100%}
+  .table-toolbar .search{max-width:100%}
+  #toasts{left:16px;right:16px;max-width:none}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2 4 5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V5l-8-3Zm-1.2 13.4-3-3 1.4-1.4 1.6 1.6 3.8-3.8 1.4 1.4-5.2 5.2Z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">ChannelGuard</div>
+        <div class="brand-sub">Moderation Suite</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Main</div>
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="channels">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+        Channels
+        <span class="badge" id="navChannelCount">10</span>
+      </button>
+      <button class="nav-item" data-view="appeals">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        Appeals
+        <span class="badge red" id="navAppealCount">3</span>
+      </button>
+
+      <div class="nav-label">System</div>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        Settings
+      </button>
+    </nav>
+
+    <div class="user-card">
+      <div class="avatar-sm">AK</div>
+      <div>
+        <div class="u-name">Aarav Khan</div>
+        <div class="u-role">Trust &amp; Safety</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="menuBtn" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <input type="text" id="globalSearch" placeholder="Search channels, handles or channel IDs…" />
+      </div>
+
+      <div class="topbar-right">
+        <div class="env-pill"><span class="dot"></span> Production</div>
+        <button class="icon-btn" title="Notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="notif-dot"></span>
+        </button>
+        <div class="avatar-sm">AK</div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ============ DASHBOARD ============ -->
+      <section class="view active" id="view-dashboard">
+        <div class="page-head">
+          <div>
+            <h1>Overview</h1>
+            <p>Monitor and moderate WhatsApp Channels across your network.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openBanModal(null)">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            New Ban Request
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-top">
+              <div class="stat-icon i-green">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/></svg>
+              </div>
+              <span class="stat-delta d-up">+2 this week</span>
+            </div>
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">Total channels</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-top">
+              <div class="stat-icon i-blue">
+                <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+              </div>
+              <span class="stat-delta d-up">98.2% uptime</span>
+            </div>
+            <div class="stat-value" id="statActive">0</div>
+            <div class="stat-label">Active channels</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-top">
+              <div class="stat-icon i-red">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+              </div>
+              <span class="stat-delta d-down" id="statBannedDelta">+0 today</span>
+            </div>
+            <div class="stat-value" id="statBanned">0</div>
+            <div class="stat-label">Banned channels</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-top">
+              <div class="stat-icon i-amber">
+                <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+              </div>
+              <span class="stat-delta d-neutral">Needs review</span>
+            </div>
+            <div class="stat-value" id="statAppeals">0</div>
+            <div class="stat-label">Open appeals</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>Bans issued — last 7 days</h3>
+              <span class="chip active" style="pointer-events:none">Weekly</span>
+            </div>
+            <div class="card-body">
+              <div class="chart">
+                <div class="bar-col"><span class="bar-value">6</span><div class="bar" style="height:38%"></div><span class="bar-label">Mon</span></div>
+                <div class="bar-col"><span class="bar-value">9</span><div class="bar" style="height:56%"></div><span class="bar-label">Tue</span></div>
+                <div class="bar-col"><span class="bar-value">4</span><div class="bar" style="height:26%"></div><span class="bar-label">Wed</span></div>
+                <div class="bar-col"><span class="bar-value">13</span><div class="bar" style="height:80%"></div><span class="bar-label">Thu</span></div>
+                <div class="bar-col"><span class="bar-value">8</span><div class="bar" style="height:50%"></div><span class="bar-label">Fri</span></div>
+                <div class="bar-col"><span class="bar-value">16</span><div class="bar peak" style="height:100%"></div><span class="bar-label">Sat</span></div>
+                <div class="bar-col"><span class="bar-value">11</span><div class="bar" style="height:68%"></div><span class="bar-label">Sun</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Recent activity</h3>
+              <span class="chip" style="pointer-events:none">Live</span>
+            </div>
+            <ul class="activity" id="activityList">
+              <li>
+                <span class="act-dot red"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span>
+                <div><div class="act-text"><b>Crypto Signals VIP</b> banned for spam &amp; bulk messaging</div><div class="act-time">12 minutes ago · by Aarav K.</div></div>
+              </li>
+              <li>
+                <span class="act-dot amber"><svg viewBox="0 0 24 24"><path d="M12 8v5"/><path d="M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg></span>
+                <div><div class="act-text"><b>Fashion Deals</b> moved to review — 8 user reports</div><div class="act-time">48 minutes ago · auto-flag</div></div>
+              </li>
+              <li>
+                <span class="act-dot green"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span>
+                <div><div class="act-text"><b>Food Recipes</b> appeal approved — channel restored</div><div class="act-time">2 hours ago · by Neha R.</div></div>
+              </li>
+              <li>
+                <span class="act-dot red"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span>
+                <div><div class="act-text"><b>Gambling Tips Pro</b> banned for illegal content</div><div class="act-time">5 hours ago · by Aarav K.</div></div>
+              </li>
+              <li>
+                <span class="act-dot green"><svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg></span>
+                <div><div class="act-text"><b>Job Alerts India</b> cleared of impersonation reports</div><div class="act-time">Yesterday · by Neha R.</div></div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CHANNELS ============ -->
+      <section class="view" id="view-channels">
+        <div class="page-head">
+          <div>
+            <h1>Channels</h1>
+            <p id="channelsSub">10 channels under moderation</p>
+          </div>
+          <button class="btn btn-primary" onclick="openBanModal(null)">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            New Ban Request
+          </button>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+              <input type="text" id="channelSearch" placeholder="Filter channels…" />
+            </div>
+            <div class="filters" id="filterChips">
+              <button class="chip active" data-filter="all">All</button>
+              <button class="chip" data-filter="active">Active</button>
+              <button class="chip" data-filter="banned">Banned</button>
+              <button class="chip" data-filter="pending">Under review</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Category</th>
+                  <th>Subscribers</th>
+                  <th>Reports</th>
+                  <th>Status</th>
+                  <th class="ta-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="channelRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ APPEALS ============ -->
+      <section class="view" id="view-appeals">
+        <div class="page-head">
+          <div>
+            <h1>Appeals</h1>
+            <p>Channel owners contesting a ban. Review each case carefully.</p>
+          </div>
+        </div>
+        <div id="appealList"></div>
+      </section>
+
+      <!-- ============ SETTINGS ============ -->
+      <section class="view" id="view-settings">
+        <div class="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p>Configure moderation rules and enforcement behaviour.</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-head"><h3>Enforcement</h3></div>
+            <div class="setting-row">
+              <div class="st">
+                <h4>Auto-ban on report threshold</h4>
+                <p>Automatically suspend a channel after 50 verified reports within 24 hours.</p>
+              </div>
+              <label class="switch"><input type="checkbox" checked /><span class="slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <div class="st">
+                <h4>Notify channel admins</h4>
+                <p>Send a WhatsApp notification to admins whenever a ban is applied.</p>
+              </div>
+              <label class="switch"><input type="checkbox" checked /><span class="slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <div class="st">
+                <h4>Allow appeals</h4>
+                <p>Let banned channels submit an appeal within 30 days of the ban.</p>
+              </div>
+              <label class="switch"><input type="checkbox" checked /><span class="slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <div class="st">
+                <h4>Shadow-restrict instead of ban</h4>
+                <p>Reduce channel reach rather than fully suspending it.</p>
+              </div>
+              <label class="switch"><input type="checkbox" /><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Default ban duration</h3></div>
+            <div style="padding:18px">
+              <div class="field">
+                <label for="defDuration">Applied when duration is not specified</label>
+                <select id="defDuration">
+                  <option>24 hours</option>
+                  <option selected>7 days</option>
+                  <option>30 days</option>
+                  <option>Permanent</option>
+                </select>
+                <div class="hint">Permanent bans require a second reviewer's approval.</div>
+              </div>
+              <button class="btn btn-primary" onclick="toast('Settings saved successfully.','success')">Save changes</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ================= BAN MODAL ================= -->
+<div class="overlay" id="banOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="banTitle">
+    <div class="modal-head">
+      <div class="modal-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+      </div>
+      <div>
+        <h3 id="banTitle">Ban channel</h3>
+        <p>This action is logged and reversible from the audit trail.</p>
+      </div>
+      <button class="modal-close" onclick="closeBanModal()" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="warn-banner">
+        <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <span>Banning immediately restricts the channel, hides it from discovery, and blocks new followers.</span>
+      </div>
+
+      <div class="field">
+        <label for="banChannel">Channel <span class="req">*</span></label>
+        <select id="banChannel"></select>
+        <div class="hint">Only channels that are not currently banned appear here.</div>
+      </div>
+
+      <div class="row2">
+        <div class="field" id="reasonField">
+          <label for="banReason">Reason <span class="req">*</span></label>
+          <select id="banReason">
+            <option value="">Select a reason…</option>
+            <option value="Spam &amp; bulk messaging">Spam &amp; bulk messaging</option>
+            <option value="Impersonation">Impersonation</option>
+            <option value="Illegal content">Illegal content</option>
+            <option value="Harassment &amp; abuse">Harassment &amp; abuse</option>
+            <option value="Copyright violation">Copyright violation</option>
+            <option value="Misleading information">Misleading information</option>
+            <option value="Other policy violation">Other policy violation</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="banDuration">Duration</label>
+          <select id="banDuration">
+            <option value="24 hours">24 hours</option>
+            <option value="7 days" selected>7 days</option>
+            <option value="30 days">30 days</option>
+            <option value="Permanent">Permanent</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="banNotes">Internal notes</label>
+        <textarea id="banNotes" placeholder="Add context for the audit log (visible to moderators only)…"></textarea>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeBanModal()">Cancel</button>
+      <button class="btn btn-primary" style="background:#dc2626;color:#fff;box-shadow:0 8px 18px -10px rgba(220,38,38,.9)" onclick="confirmBan()">
+        Confirm ban
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TOASTS ================= -->
+<div id="toasts"></div>
+
+<script>
+/* ============================================================
+   DATA
+   ============================================================ */
+let channels = [
+  { id:'CH-10234', name:'Tech Pulse Daily',      handle:'@techpulse',        cat:'Technology',    subs:1240000, reports:12, status:'active',  color:'#128C7E' },
+  { id:'CH-10235', name:'Crypto Signals VIP',    handle:'@cryptosignalsvip', cat:'Finance',       subs:842000,  reports:47, status:'active',  color:'#f59e0b' },
+  { id:'CH-10236', name:'Health & Wellness Hub', handle:'@wellnesshub',      cat:'Health',        subs:310000,  reports:2,  status:'active',  color:'#25D366' },
+  { id:'CH-10237', name:'Movie Downloads Free',  handle:'@freedownloads',    cat:'Entertainment', subs:567000,  reports:89, status:'banned',  color:'#ef4444' },
+  { id:'CH-10238', name:'Local News 24/7',       handle:'@localnews247',     cat:'News',          subs:145000,  reports:5,  status:'active',  color:'#3b82f6' },
+  { id:'CH-10239', name:'Fashion Deals',         handle:'@fashiondeals',     cat:'Shopping',      subs:98000,   reports:8,  status:'pending', color:'#a855f7' },
+  { id:'CH-10240', name:'Daily Motivation',      handle:'@dailymotivation',  cat:'Lifestyle',     subs:2100000, reports:1,  status:'active',  color:'#06b6d4' },
+  { id:'CH-10241', name:'Job Alerts India',      handle:'@jobalerts',        cat:'Career',        subs:730000,  reports:6,  status:'active',  color:'#ec4899' },
+  { id:'CH-10242', name:'Gambling Tips Pro',     handle:'@gamblingtips',     cat:'Gambling',      subs:43000,   reports:63, status:'banned',  color:'#ef4444' },
+  { id:'CH-10243', name:'Food Recipes',          handle:'@foodrecipes',      cat:'Food',          subs:520000,  reports:3,  status:'active',  color:'#f97316' }
+];
+
+let appeals = [
+  { id:'AP-331', channelId:'CH-10237', channel:'Movie Downloads Free', handle:'@freedownloads',
+    reason:'Copyright violation', note:'We hold distribution rights for all listed titles and can provide licenses.',
+    time:'2 hours ago', status:'open' },
+  { id:'AP-332', channelId:'CH-10242', channel:'Gambling Tips Pro', handle:'@gamblingtips',
+    reason:'Illegal content', note:'The channel only shares free educational statistics, no betting links.',
+    time:'6 hours ago', status:'open' },
+  { id:'AP-333', channelId:'CH-10239', channel:'Fashion Deals', handle:'@fashiondeals',
+    reason:'Spam & bulk messaging', note:'Broadcasts are limited to twice per day and all subscribers opted in.',
+    time:'Yesterday', status:'open' }
+];
+
+let currentFilter = 'all';
+let currentQuery  = '';
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+
+function initials(name){
+  return name.split(' ').filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+function fmtSubs(n){
+  if (n >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M';
+  if (n >= 1e3) return Math.round(n/1e3) + 'K';
+  return String(n);
+}
+function statusPill(status){
+  const map = {
+    active:  { cls:'ok',   label:'Active' },
+    banned:  { cls:'bad',  label:'Banned' },
+    pending: { cls:'warn', label:'Under review' }
+  };
+  const s = map[status] || map.active;
+  return `<span class="pill ${s.cls}"><i></i>${s.label}</span>`;
+}
+const ICONS = {
+  check:'<svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>',
+  ban:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
+  alert:'<svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+};
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+function toast(message, type = 'success'){
+  const icon = type === 'danger' ? ICONS.ban : type === 'info' ? ICONS.alert : ICONS.check;
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `${icon}<span>${message}</span>`;
+  $('toasts').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 400);
+  }, 3400);
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function switchView(name){
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  closeSidebar();
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+/* ============================================================
+   STATS
+   ============================================================ */
+function updateStats(){
+  const total   = channels.length;
+  const active  = channels.filter(c => c.status === 'active').length;
+  const banned  = channels.filter(c => c.status === 'banned').length;
+  const open    = appeals.filter(a => a.status === 'open').length;
+
+  $('statTotal').textContent   = total;
+  $('statActive').textContent  = active;
+  $('statBanned').textContent  = banned;
+  $('statAppeals').textContent = open;
+
+  $('navChannelCount').textContent = total;
+  $('navAppealCount').textContent  = open;
+
+  $('channelsSub').textContent =
+    `${total} channels under moderation · ${banned} banned · ${channels.filter(c=>c.status==='pending').length} under review`;
+}
+
+/* ============================================================
+   CHANNEL TABLE
+   ============================================================ */
+function renderChannels(){
+  const tbody = $('channelRows');
+  const q = currentQuery.trim().toLowerCase();
+
+  const list = channels.filter(c => {
+    const okFilter = currentFilter === 'all' || c.status === currentFilter;
+    const okQuery  = !q ||
+      c.name.toLowerCase().includes(q) ||
+      c.handle.toLowerCase().includes(q) ||
+      c.id.toLowerCase().includes(q);
+    return okFilter && okQuery;
+  });
+
+  if (!list.length){
+    tbody.innerHTML = `
+      <tr><td colspan="6">
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+          <h4>No channels found</h4>
+          <p>Try a different search term or filter.</p>
+        </div>
+      </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(c => {
+    const actions = c.status === 'banned'
+      ? `<button class="btn btn-success btn-sm" onclick="unbanChannel('${c.id}')">Unban</button>`
+      : `<button class="btn btn-ghost btn-sm" onclick="viewChannel('${c.id}')">View</button>
+         <button class="btn btn-danger btn-sm" onclick="openBanModal('${c.id}')">Ban</button>`;
+
+    return `
+      <tr>
+        <td>
+          <div class="ch-cell">
+            <div class="ch-avatar" style="background:linear-gradient(140deg,${c.color},${c.color}b0)">${initials(c.name)}</div>
+            <div>
+              <div class="ch-name">${c.name}</div>
+              <div class="ch-handle">${c.handle} · ${c.id}</div>
+            </div>
+          </div>
+        </td>
+        <td>${c.cat}</td>
+        <td>${fmtSubs(c.subs)}</td>
+        <td><span class="reports ${c.reports > 20 ? 'high' : ''}">${c.reports}</span></td>
+        <td>${statusPill(c.status)}</td>
+        <td><div class="actions-cell">${actions}</div></td>
+      </tr>`;
+  }).join('');
+}
+
+/* Filter chips */
+document.querySelectorAll('#filterChips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#filterChips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    currentFilter = chip.dataset.filter;
+    renderChannels();
+  });
+});
+
+/* Table search */
+$('channelSearch').addEventListener('input', (e) => {
+  currentQuery = e.target.value;
+  renderChannels();
+});
+
+/* Global search → jumps to channels view */
+$('globalSearch').addEventListener('input', (e) => {
+  const val = e.target.value;
+  $('channelSearch').value = val;
+  currentQuery = val;
+  if (val.trim()) switchView('channels');
+  renderChannels();
+});
+
+/* ============================================================
+   BAN MODAL
+   ============================================================ */
+let pendingChannelId = null;
+
+function openBanModal(channelId){
+  pendingChannelId = channelId;
+  const sel = $('banChannel');
+
+  const available = channels.filter(c => c.status !== 'banned');
+  sel.innerHTML = available
+    .map(c => `<option value="${c.id}">${c.name} — ${c.handle}</option>`)
+    .join('');
+
+  if (channelId){
+    sel.value = channelId;
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+    sel.selectedIndex = 0;
+  }
+
+  $('banReason').value = '';
+  $('banDuration').value = '7 days';
+  $('banNotes').value = '';
+  $('reasonField').classList.remove('error');
+
+  $('banOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('banReason').focus(), 260);
+}
+
+function closeBanModal(){
+  $('banOverlay').classList.remove('open');
+  $('banChannel').disabled = false;
+  document.body.style.overflow = '';
+}
+
+function confirmBan(){
+  const reason = $('banReason').value;
+  if (!reason){
+    $('reasonField').classList.add('error');
+    $('banReason').focus();
+    toast('Please select a ban reason before continuing.', 'danger');
+    return;
+  }
+
+  const id = $('banChannel').value;
+  const duration = $('banDuration').value;
+  const ch = channels.find(c => c.id === id);
+  if (!ch) return;
+
+  ch.status = 'banned';
+  ch.banReason = reason;
+
+  closeBanModal();
+  renderChannels();
+  updateStats();
+
+  const suffix = duration === 'Permanent' ? 'permanently' : `for ${duration}`;
+  toast(`<b>${ch.name}</b> was banned ${suffix}.`, 'danger');
+
+  addActivity(
+    `<b>${ch.name}</b> banned ${suffix} — ${reason.toLowerCase()}`,
+    'Just now · by Aarav K.',
+    'red'
+  );
+
+  /* Mark any matching appeal as affected */
+  const ap = appeals.find(a => a.channelId === ch.id);
+  if (ap) ap.status = 'open';
+  renderAppeals();
+  updateStats();
+}
+
+/* Overlay click / Escape */
+$('banOverlay').addEventListener('click', (e) => {
+  if (e.target === $('banOverlay')) closeBanModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('banOverlay').classList.contains('open')) closeBanModal();
+});
+
+/* ============================================================
+   CHANNEL ACTIONS
+   ============================================================ */
+function unbanChannel(id){
+  const ch = channels.find(c => c.id === id);
+  if (!ch) return;
+  ch.status = 'active';
+  renderChannels();
+  updateStats();
+  toast(`<b>${ch.name}</b> has been reinstated.`, 'success');
+  addActivity(`<b>${ch.name}</b> unbanned and restored to discovery`, 'Just now · by Aarav K.', 'green');
+}
+
+function viewChannel(id){
+  const ch = channels.find(c => c.id === id);
+  if (!ch) return;
+  toast(`Opening profile for <b>${ch.name}</b>…`, 'info');
+}
+
+/* ============================================================
+   ACTIVITY FEED
+   ============================================================ */
+function addActivity(html, time, type){
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="act-dot ${type}">${ICONS[type === 'red' ? 'ban' : type === 'amber' ? 'alert' : 'check']}</span>
+                  <div><div class="act-text">${html}</div><div class="act-time">${time}</div></div>`;
+  const list = $('activityList');
+  list.prepend(li);
+  while (list.children.length > 6) list.lastElementChild.remove();
+}
+
+/* ============================================================
+   APPEALS
+   ============================================================ */
+function renderAppeals(){
+  const list = $('appealList');
+  const open = appeals.filter(a => a.status === 'open');
+
+  if (!open.length){
+    list.innerHTML = `
+      <div class="card">
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
+          <h4>All caught up</h4>
+          <p>There are no pending appeals right now.</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = open.map(a => {
+    const ch = channels.find(c => c.id === a.channelId);
+    const color = ch ? ch.color : '#128C7E';
+    return `
+      <div class="appeal-card" data-appeal="${a.id}">
+        <div class="ch-avatar" style="background:linear-gradient(140deg,${color},${color}b0)">${initials(a.channel)}</div>
+        <div class="appeal-main">
+          <div class="appeal-top">
+            <h4>${a.channel}</h4>
+            <span class="pill warn"><i></i>Pending review</span>
+          </div>
+          <div class="appeal-reason"><b>Banned for:</b> ${a.reason}</div>
+          <div class="appeal-reason" style="margin-top:4px;color:#64748b">“${a.note}”</div>
+          <div class="appeal-meta">${a.handle} · ${a.id} · submitted ${a.time}</div>
+        </div>
+        <div class="appeal-actions">
+          <button class="btn btn-ghost btn-sm" onclick="resolveAppeal('${a.id}', false)">Reject</button>
+          <button class="btn btn-primary btn-sm" onclick="resolveAppeal('${a.id}', true)">Approve</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function resolveAppeal(id, approve){
+  const ap = appeals.find(a => a.id === id);
+  if (!ap) return;
+  ap.status = approve ? 'approved' : 'rejected';
+
+  const ch = channels.find(c => c.id === ap.channelId);
+  if (ch && approve) ch.status = 'active';
+
+  renderAppeals();
+  renderChannels();
+  updateStats();
+
+  if (approve){
+    toast(`Appeal approved — <b>${ap.channel}</b> restored.`, 'success');
+    addActivity(`<b>${ap.channel}</b> appeal approved — channel restored`, 'Just now · by Aarav K.', 'green');
+  } else {
+    toast(`Appeal rejected — ban on <b>${ap.channel}</b> stands.`, 'danger');
+    addActivity(`<b>${ap.channel}</b> appeal rejected — ban upheld`, 'Just now · by Aarav K.', 'red');
+  }
+}
+
+/* ============================================================
+   MOBILE SIDEBAR
+   ============================================================ */
+function closeSidebar(){
+  $('sidebar').classList.remove('open');
+  $('scrim').classList.remove('show');
+}
+$('menuBtn').addEventListener('click', () => {
+  $('sidebar').classList.add('open');
+  $('scrim').classList.add('show');
+});
+$('scrim').addEventListener('click', closeSidebar);
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderChannels();
+renderAppeals();
+updateStats();
+</script>
+</body>
+</html>
